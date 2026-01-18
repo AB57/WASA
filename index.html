@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Digital Complaint Center - WASA DG Khan</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary: #0056b3; --primary-dark: #003d80; --secondary: #00a8cc;
+            --accent: #ffc107; --danger: #dc3545; --success: #28a745; --warning: #fd7e14;
+            --light: #f8f9fa; --dark: #343a40; --gray: #6c757d; --border: #dee2e6;
+            --shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Roboto', sans-serif; background-color: #f0f2f5; color: var(--dark); line-height: 1.6; }
+        
+        /* Layout */
+        header { background: linear-gradient(135deg, var(--primary-dark), var(--primary)); color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; box-shadow: var(--shadow); }
+        .brand { display: flex; align-items: center; gap: 15px; }
+        .brand img { height: 50px; background: white; border-radius: 50%; padding: 2px; }
+        .brand h1 { font-size: 1.4rem; font-weight: 700; line-height: 1.2; }
+        nav { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        nav button { background: rgba(255,255,255,0.1); border: none; color: white; padding: 0.5rem 1rem; border-radius: 4px; cursor: pointer; font-weight: 500; transition: all 0.3s; display: flex; align-items: center; gap: 5px; font-size: 0.9rem;}
+        nav button:hover, nav button.active { background: white; color: var(--primary); }
+        main { padding: 2rem; max-width: 1400px; margin: 0 auto; }
+
+        /* Sections */
+        .section { display: none; animation: fadeIn 0.4s ease; }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Cards & Forms */
+        .card { background: white; border-radius: 8px; padding: 1.5rem; box-shadow: var(--shadow); margin-bottom: 1.5rem; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem; }
+        .card-header h2 { color: var(--primary-dark); }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem; }
+        .form-group { display: flex; flex-direction: column; gap: 0.5rem; }
+        label { font-weight: 500; font-size: 0.9rem; color: var(--dark); }
+        input, select, textarea { padding: 0.75rem; border: 1px solid var(--border); border-radius: 4px; font-size: 1rem; transition: border-color 0.3s; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(0,86,179,0.1); }
+        .btn { padding: 0.75rem 1.5rem; border: none; border-radius: 4px; cursor: pointer; font-weight: 500; font-size: 1rem; transition: background 0.3s; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-sm { padding: 0.4rem 0.8rem; font-size: 0.85rem; }
+        
+        /* Dashboard Table */
+        .filters { display: flex; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; background: #e9ecef; padding: 1rem; border-radius: 8px; }
+        .filters input, .filters select { flex: 1; min-width: 200px; }
+        .table-container { overflow-x: auto; border-radius: 8px; border: 1px solid var(--border); }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        thead { background: var(--dark); color: white; }
+        th, td { padding: 1rem; text-align: left; border-bottom: 1px solid var(--border); }
+        tr:hover { background: #f1f1f1; }
+
+        /* Badges */
+        .badge { padding: 0.25rem 0.6rem; border-radius: 20px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+        .badge-pending { background: var(--accent); color: #333; }
+        .badge-progress { background: var(--secondary); color: white; }
+        .badge-resolved { background: var(--success); color: white; }
+        .badge-overdue { background: var(--danger); color: white; }
+
+        /* Animation */
+        @keyframes urgentBlink { 0% { background-color: white; } 50% { background-color: #ffe6e6; border-left: 5px solid var(--danger); } 100% { background-color: white; } }
+        .row-overdue { animation: urgentBlink 1.5s infinite; }
+
+        /* Toast */
+        #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 1000; }
+        .toast { background: var(--dark); color: white; padding: 1rem 1.5rem; border-radius: 4px; margin-top: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 10px; animation: slideIn 0.3s ease; }
+        @keyframes slideIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
+
+        /* Modal (Resolve Window) */
+        .modal { display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.5); align-items: center; justify-content: center; }
+        .modal-content { background-color: #fefefe; margin: auto; padding: 20px; border: 1px solid #888; width: 90%; max-width: 500px; border-radius: 8px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+        .close { color: #aaa; float: right; font-size: 28px; font-weight: bold; cursor: pointer; }
+        .close:hover { color: black; }
+
+        /* Print */
+        #print-area { display: none; }
+        @media print { body * { visibility: hidden; } #print-area, #print-area * { visibility: visible; } #print-area { display: block; position: absolute; left: 0; top: 0; width: 100%; padding: 40px; background: white; color: black; } .print-header { text-align: center; border-bottom: 2px solid black; padding-bottom: 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: center; gap: 20px; } .print-header img { height: 80px; } .print-details { margin: 20px 0; } .print-row { display: flex; justify-content: space-between; margin-bottom: 10px; border-bottom:1px dotted #ccc; padding-bottom: 5px; } .print-label { font-weight: bold; } .print-footer { margin-top: 50px; text-align: right; } }
+        
+        .area-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
+        .area-tag { background: var(--light); border: 1px solid var(--border); padding: 5px 10px; border-radius: 20px; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
+        .area-tag button { background: none; border: none; color: var(--danger); cursor: pointer; display: flex; align-items: center; padding: 2px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand">
+            <img src="https://picsum.photos/seed/wasa/100/100" alt="WASA Logo">
+            <div>
+                <h1>Digital Complaint Center<br><small>WASA DG Khan</small></h1>
+            </div>
+        </div>
+        <nav>
+            <button onclick="switchView('dashboard')" id="nav-dashboard" class="active"><span class="material-icons">dashboard</span> Dashboard</button>
+            <button onclick="switchView('submit')" id="nav-submit"><span class="material-icons">add_circle</span> New Complaint</button>
+            <button onclick="switchView('settings')" id="nav-settings"><span class="material-icons">settings</span> Settings</button>
+        </nav>
+    </header>
+
+    <main>
+        <div id="toast-container"></div>
+
+        <!-- VIEW: SUBMIT COMPLAINT -->
+        <section id="view-submit" class="section">
+            <div class="card" style="max-width: 800px; margin: 0 auto;">
+                <div class="card-header"><h2>Lodge a Complaint</h2></div>
+                <form id="complaintForm" onsubmit="handleSubmit(event)">
+                    <div class="form-grid">
+                        <div class="form-group"><label>User Name</label><input type="text" id="u_name" required placeholder="Enter full name"></div>
+                        <div class="form-group"><label>CNIC</label><input type="text" id="u_cnic" required placeholder="xxxxx-xxxxxxx-x" maxlength="15" oninput="formatCNIC(this)"></div>
+                        <div class="form-group"><label>Contact Number</label><input type="tel" id="u_contact" required placeholder="0300-1234567"></div>
+                        <div class="form-group"><label>Area / Address</label><select id="u_area" required onchange="autoAssignSupervisor()"><option value="">Select Area</option></select></div>
+                        <div class="form-group"><label>Complaint Category</label><select id="u_category" required onchange="updateSLADisplay()"><option value="Water Supply">Water Supply</option><option value="Sewerage">Sewerage</option><option value="Billing">Billing Issue</option><option value="Theft">Illegal Connection / Theft</option><option value="Other">Other</option></select></div>
+                        <div class="form-group"><label>Assigned Supervisor (Auto)</label><input type="text" id="u_supervisor" readonly style="background: #e9ecef;"></div>
+                        <div class="form-group"><label>Estimated Resolution Time (SLA)</label><input type="text" id="u_sla" readonly style="color: var(--primary); font-weight: bold;"></div>
+                    </div>
+                    <div class="form-group" style="margin-top: 1rem;"><label>Complaint Description</label><textarea id="u_desc" rows="4" required placeholder="Please describe issue..."></textarea></div>
+                    <div style="margin-top: 1.5rem; text-align: right;"><button type="submit" class="btn btn-primary"><span class="material-icons">send</span> Submit Complaint</button></div>
+                </form>
+            </div>
+        </section>
+
+        <!-- VIEW: DASHBOARD -->
+        <section id="view-dashboard" class="section active">
+            <div class="card">
+                <div class="card-header">
+                    <h2>Complaint Dashboard</h2>
+                    <span class="badge badge-overdue" style="display: flex; align-items: center; gap:5px;"><span class="material-icons" style="font-size:16px;">notifications_active</span> Live Updates Active</span>
+                </div>
+                <div class="filters">
+                    <input type="text" id="search" placeholder="Search by Name, CNIC, or ID..." oninput="renderDashboard()">
+                    <select id="filter-status" onchange="renderDashboard()"><option value="all">All Statuses</option><option value="Pending">Pending</option><option value="In Progress">In Progress</option><option value="Resolved">Resolved</option><option value="Overdue">Overdue</option></select>
+                    <input type="date" id="filter-date" onchange="renderDashboard()">
+                </div>
+                <div class="table-container">
+                    <table id="complaintTable">
+                        <thead><tr><th>Comp #</th><th>Date</th><th>Citizen Info</th><th>Category</th><th>Supervisor</th><th>Status</th><th>Deadline</th><th>Actions</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW: SETTINGS -->
+        <section id="view-settings" class="section">
+            <div class="card">
+                <div class="card-header"><h2>System Configuration (Admin)</h2></div>
+                <div class="form-grid">
+                    <div class="card" style="box-shadow: none; border: 1px solid var(--border);">
+                        <h3>Manage Areas</h3>
+                        <div style="display: flex; gap: 10px; margin-top: 10px;"><input type="text" id="new-area-input" placeholder="Enter new area name"><button class="btn btn-primary btn-sm" onclick="addNewArea()">Add</button></div>
+                        <div id="areas-list-container" class="area-list"></div>
+                    </div>
+                    <div class="card" style="box-shadow: none; border: 1px solid var(--border);">
+                        <h3>SLA Settings (Hours)</h3>
+                        <div class="form-group" style="margin-top:10px;"><label>Water Supply</label><input type="number" id="sla_water" value="24"></div>
+                        <div class="form-group"><label>Sewerage</label><input type="number" id="sla_sewer" value="12"></div>
+                        <div class="form-group"><label>Billing</label><input type="number" id="sla_bill" value="48"></div>
+                        <button class="btn btn-primary btn-sm" onclick="saveSettings()">Update SLAs</button>
+                    </div>
+                </div>
+                <div class="card" style="margin-top: 1.5rem;">
+                    <h3>Supervisor Assignment</h3>
+                    <div id="supervisor-inputs-container" class="form-grid" style="margin-top: 15px;"></div>
+                    <div style="margin-top: 1rem; text-align: right;"><button class="btn btn-primary" onclick="saveSettings()">Update Supervisors</button></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- RESOLVE MODAL -->
+    <div id="resolveModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Resolve Complaint</h3>
+                <span class="close" onclick="closeResolveModal()">&times;</span>
+            </div>
+            <div class="form-group" style="margin-bottom: 15px;">
+                <label>Resolution Remarks:</label>
+                <textarea id="resolve-remarks" rows="3" placeholder="Enter details of fix..."></textarea>
+            </div>
+            <div style="text-align: right;">
+                <button class="btn btn-secondary" onclick="closeResolveModal()">Cancel</button>
+                <button class="btn btn-success" style="background: var(--success); color: white;" onclick="confirmResolve()">Submit</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRINT TEMPLATE -->
+    <div id="print-area">
+        <div class="print-header"><img src="https://picsum.photos/seed/wasa/100/100" alt="Logo"><div><h1>Digital Complaint Center</h1><h3>WASA DG Khan</h3><p>Water & Sanitation Agency</p></div></div>
+        <div class="print-details" id="print-content"></div>
+        <div class="print-footer"><p>Generated on: <span id="print-gen-date"></span></p><p><strong>Signature:</strong> _______________________</p></div>
+    </div>
+
+    <!-- FIREBASE SDK -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+           apiKey: "AIzaSyAo2kE0BYalheFSH67NxxZocRzZh695Blo",
+
+  authDomain: "wasa-crm.firebaseapp.com",
+
+  projectId: "wasa-crm",
+
+  storageBucket: "wasa-crm.firebasestorage.app",
+
+  messagingSenderId: "800714085388",
+
+  appId: "1:800714085388:web:79a1a4a25a9dea224d0a29",
+
+  measurementId: "G-HMS40807G4"
+
+        };
+
+        if(firebaseConfig.apiKey.includes("PUT_YOUR")) {
+            alert("ERROR: You must replace 'PUT_YOUR_API_KEY_HERE' with your real Firebase keys in the code!");
+        }
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        
+        let complaints = [];
+        let currentResolvingId = null;
+        let settings = {
+            areas: ["City Circle", "Civil Lines", "Bloki Road"],
+            sla: {'Water Supply': 24, 'Sewerage': 12, 'Billing': 48, 'Theft': 6, 'Other': 24},
+            supervisors: {'City Circle': 'Engr. A. Khan', 'Civil Lines': 'Engr. B. Ali', 'Bloki Road': 'Engr. C. Hassan'}
+        };
+
+        window.addEventListener('load', () => {
+            getDoc(doc(db, "system_config", "main")).then((docSnap) => {
+                if (docSnap.exists()) {
+                    settings = docSnap.data();
+                } else {
+                    setDoc(doc(db, "system_config", "main"), settings);
+                }
+                loadSettingsForm();
+                populateFormDropdown();
+            });
+
+            onSnapshot(collection(db, "complaints"), (snapshot) => {
+                complaints = snapshot.docs.map(doc => ({id: doc.id, ...doc.data()}));
+                complaints.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                renderDashboard();
+            });
+        });
+
+        window.switchView = (viewName) => {
+            document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+            document.getElementById(`nav-${viewName}`).classList.add('active');
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.getElementById(`view-${viewName}`).classList.add('active');
+            
+            if(viewName === 'dashboard') renderDashboard();
+            if(viewName === 'settings') loadSettingsForm();
+            if(viewName === 'submit') populateFormDropdown(); 
+        };
+
+        // --- AREA MANAGEMENT ---
+        window.addNewArea = () => {
+            const input = document.getElementById('new-area-input');
+            const name = input.value.trim();
+            if (!name) { showToast("Please enter an area name.", "error"); return; }
+            if (settings.areas.includes(name)) { showToast("Area already exists.", "error"); return; }
+            settings.areas.push(name);
+            settings.supervisors[name] = "Unassigned"; 
+            saveSettingsToDB();
+            input.value = '';
+            loadSettingsForm();
+            showToast("Area Added Successfully", "success");
+        };
+
+        window.deleteArea = (index) => {
+            const areaName = settings.areas[index];
+            if(confirm(`Delete "${areaName}"?`)) {
+                settings.areas.splice(index, 1);
+                delete settings.supervisors[areaName];
+                saveSettingsToDB();
+                loadSettingsForm();
+                showToast("Area Deleted", "success");
+            }
+        };
+
+        function loadSettingsForm() {
+            const areasContainer = document.getElementById('areas-list-container');
+            areasContainer.innerHTML = '';
+            settings.areas.forEach((area, index) => {
+                const tag = document.createElement('div');
+                tag.className = 'area-tag';
+                tag.innerHTML = `${area} <button onclick="deleteArea(${index})"><span class="material-icons" style="font-size:16px;">close</span></button>`;
+                areasContainer.appendChild(tag);
+            });
+
+            document.getElementById('sla_water').value = settings.sla['Water Supply'];
+            document.getElementById('sla_sewer').value = settings.sla['Sewerage'];
+            document.getElementById('sla_bill').value = settings.sla['Billing'];
+
+            const supContainer = document.getElementById('supervisor-inputs-container');
+            supContainer.innerHTML = '';
+
+            settings.areas.forEach(area => {
+                const currentSup = settings.supervisors[area] || "Unassigned";
+                const group = document.createElement('div');
+                group.className = 'form-group';
+                const label = document.createElement('label');
+                label.textContent = area;
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'supervisor-input';
+                input.dataset.area = area;
+                input.value = currentSup;
+                input.placeholder = "Assign Supervisor Name";
+                group.appendChild(label);
+                group.appendChild(input);
+                supContainer.appendChild(group);
+            });
+        }
+
+        function populateFormDropdown() {
+            const select = document.getElementById('u_area');
+            const currentSelection = select.value;
+            select.innerHTML = '<option value="">Select Area</option>';
+            if(settings.areas && Array.isArray(settings.areas)) {
+                settings.areas.forEach(area => {
+                    const option = document.createElement('option');
+                    option.value = area;
+                    option.textContent = area;
+                    select.appendChild(option);
+                });
+            }
+            if (settings.areas.includes(currentSelection)) {
+                select.value = currentSelection;
+            }
+        }
+
+        // --- FIXES FOR AUTO-FILL ---
+        window.autoAssignSupervisor = () => {
+            const area = document.getElementById('u_area').value;
+            const supInput = document.getElementById('u_supervisor');
+            if (area && settings && settings.supervisors && settings.supervisors[area]) {
+                supInput.value = settings.supervisors[area];
+            } else {
+                supInput.value = "";
+            }
+            updateSLADisplay();
+        };
+
+        window.updateSLADisplay = () => {
+            const cat = document.getElementById('u_category').value;
+            const slaDisplay = document.getElementById('u_sla');
+            if (cat && settings && settings.sla && settings.sla[cat]) {
+                slaDisplay.value = `${settings.sla[cat]} Hours`;
+            } else {
+                slaDisplay.value = "Not Set";
+            }
+        };
+
+        // --- FORM HANDLING (NO DUPLICATE CHECK) ---
+        window.formatCNIC = (input) => {
+            let value = input.value.replace(/\D/g, '');
+            if (value.length > 5) value = value.slice(0,5) + '-' + value.slice(5);
+            if (value.length > 13) value = value.slice(0,13) + '-' + value.slice(13,14);
+            input.value = value;
+        };
+
+        window.handleSubmit = async (e) => {
+            e.preventDefault(); 
+            
+            // 1. Get Values
+            const cnic = document.getElementById('u_cnic').value;
+            const area = document.getElementById('u_area').value;
+            const cat = document.getElementById('u_category').value;
+            const supervisor = document.getElementById('u_supervisor').value;
+            
+            // 2. Basic Validations
+            if (!area) {
+                showToast("Please select an Area.", "error");
+                return;
+            }
+            if (!cat) {
+                showToast("Please select a Category.", "error");
+                return;
+            }
+            if (!supervisor) {
+                showToast("No Supervisor assigned to this area. Please check Settings.", "error");
+                return;
+            }
+
+            // 3. Generate ID and Data
+            const numericId = Date.now().toString().slice(-8); 
+            const slaHours = (settings.sla && settings.sla[cat]) ? settings.sla[cat] : 24;
+            const deadline = new Date(Date.now() + slaHours * 60 * 60 * 1000).toISOString();
+
+            const newComplaint = {
+                id: numericId,
+                timestamp: new Date().toISOString(),
+                name: document.getElementById('u_name').value,
+                cnic: cnic,
+                contact: document.getElementById('u_contact').value,
+                area: area,
+                category: cat,
+                supervisor: supervisor,
+                desc: document.getElementById('u_desc').value,
+                status: 'Pending',
+                slaHours: slaHours,
+                deadline: deadline,
+                resolutionRemarks: ''
+            };
+
+            // 4. Submit (Proceeds immediately without duplicate check)
+            try {
+                await setDoc(doc(db, "complaints", numericId), newComplaint);
+                document.getElementById('complaintForm').reset();
+                showToast("Complaint Submitted!", "success");
+                switchView('dashboard');
+            } catch (error) {
+                console.error("Error submitting complaint: ", error);
+                showToast("Error submitting complaint. Check Console.", "error");
+            }
+        };
+
+        // --- RESOLVE MODAL LOGIC ---
+        window.openResolveModal = (id) => {
+            currentResolvingId = id;
+            document.getElementById('resolve-remarks').value = '';
+            document.getElementById('resolveModal').style.display = 'flex';
+        };
+
+        window.closeResolveModal = () => {
+            document.getElementById('resolveModal').style.display = 'none';
+            currentResolvingId = null;
+        };
+
+        window.confirmResolve = async () => {
+            if(!currentResolvingId) return;
+            
+            const remarks = document.getElementById('resolve-remarks').value;
+
+            try {
+                await updateDoc(doc(db, "complaints", currentResolvingId), {
+                    status: "Resolved",
+                    resolutionRemarks: remarks || "No remarks.",
+                    deadline: new Date().toISOString()
+                });
+                closeResolveModal();
+                showToast(`Complaint Resolved`, "success");
+            } catch (error) {
+                showToast("Error updating status", "error");
+            }
+        };
+
+        // --- DASHBOARD LOGIC ---
+        function checkOverdueStatuses() {
+            const now = new Date();
+            complaints.forEach(c => {
+                const dead = new Date(c.deadline);
+                if (c.status !== 'Resolved' && now > dead && c.status !== 'Overdue') {
+                    updateDoc(doc(db, "complaints", c.id), { status: 'Overdue' });
+                }
+            });
+        }
+
+        window.renderDashboard = () => {
+            const tbody = document.querySelector('#complaintTable tbody');
+            tbody.innerHTML = '';
+            checkOverdueStatuses();
+
+            const search = document.getElementById('search').value.toLowerCase();
+            const filterStat = document.getElementById('filter-status').value;
+            const filterDate = document.getElementById('filter-date').value;
+
+            const filtered = complaints.filter(c => {
+                const matchesSearch = c.id.toLowerCase().includes(search) || c.name.toLowerCase().includes(search) || c.cnic.includes(search);
+                const matchesStatus = filterStat === 'all' || c.status === filterStat;
+                const matchesDate = filterDate ? c.timestamp.startsWith(filterDate) : true;
+                return matchesSearch && matchesStatus && matchesDate;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding: 2rem;">No complaints found.</td></tr>';
+                return;
+            }
+
+            filtered.forEach(c => {
+                const dateObj = new Date(c.timestamp);
+                const deadObj = new Date(c.deadline);
+                const isOverdue = c.status === 'Overdue';
+                const tr = document.createElement('tr');
+                if (isOverdue) tr.classList.add('row-overdue');
+                tr.dataset.id = c.id;
+
+                let badgeClass = 'badge-pending';
+                if (c.status === 'In Progress') badgeClass = 'badge-progress';
+                if (c.status === 'Resolved') badgeClass = 'badge-resolved';
+                if (c.status === 'Overdue') badgeClass = 'badge-overdue';
+
+                const maskedCNIC = c.cnic.substring(0,5) + "-*****-" + c.cnic.substring(12);
+
+                tr.innerHTML = `
+                    <td><strong>${c.id}</strong></td>
+                    <td>${dateObj.toLocaleDateString()} <br><small>${dateObj.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</small></td>
+                    <td><div>${c.name}</div><small class="cnic-mask">${maskedCNIC}</small></td>
+                    <td>${c.category}<br><small>${c.area}</small></td>
+                    <td>${c.supervisor}</td>
+                    <td><span class="badge ${badgeClass}">${c.status}</span></td>
+                    <td style="color:${isOverdue ? 'var(--danger)' : 'inherit'}; font-weight:${isOverdue ? 'bold' : 'normal'}">
+                        ${deadObj.toLocaleDateString()} <br> ${deadObj.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-primary btn-print"><span class="material-icons" style="font-size:16px;">print</span></button>
+                        ${c.status !== 'Resolved' ? `
+                            <button class="btn btn-sm btn-success btn-resolve" style="background:var(--success); color:white;"><span class="material-icons" style="font-size:16px;">check</span></button>
+                        ` : ''}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        };
+
+        document.getElementById('complaintTable').addEventListener('click', function(e) {
+            const btnPrint = e.target.closest('.btn-print');
+            const btnResolve = e.target.closest('.btn-resolve');
+            const row = e.target.closest('tr');
+            if (!row) return;
+            const id = row.dataset.id;
+
+            if (btnPrint) {
+                e.preventDefault();
+                printComplaint(id);
+            }
+            if (btnResolve) {
+                e.preventDefault();
+                openResolveModal(id);
+            }
+        });
+
+        function printComplaint(id) {
+            const c = complaints.find(x => x.id === id);
+            if(!c) return;
+            const printContent = document.getElementById('print-content');
+            const date = new Date(c.timestamp).toLocaleString();
+            const deadline = new Date(c.deadline).toLocaleString();
+
+            printContent.innerHTML = `
+                <div class="print-row"><span class="print-label">Complaint #:</span> <span>${c.id}</span></div>
+                <div class="print-row"><span class="print-label">Submission Date:</span> <span>${date}</span></div>
+                <hr style="margin: 15px 0; border:0; border-top:1px dashed #ccc;">
+                <div class="print-row"><span class="print-label">Name:</span> <span>${c.name}</span></div>
+                <div class="print-row"><span class="print-label">CNIC:</span> <span>${c.cnic}</span></div>
+                <div class="print-row"><span class="print-label">Contact:</span> <span>${c.contact}</span></div>
+                <div class="print-row"><span class="print-label">Address:</span> <span>${c.area}</span></div>
+                <hr style="margin: 15px 0; border:0; border-top:1px dashed #ccc;">
+                <div class="print-row"><span class="print-label">Category:</span> <span>${c.category}</span></div>
+                <div class="print-row"><span class="print-label">Description:</span> <span>${c.desc}</span></div>
+                <hr style="margin: 15px 0; border:0; border-top:1px dashed #ccc;">
+                <div class="print-row"><span class="print-label">Supervisor:</span> <span>${c.supervisor}</span></div>
+                <div class="print-row"><span class="print-label">Status:</span> <span>${c.status}</span></div>
+                <div class="print-row"><span class="print-label">Deadline:</span> <span>${deadline}</span></div>
+                <div class="print-row"><span class="print-label">Remarks:</span> <span>${c.resolutionRemarks || 'Pending'}</span></div>
+            `;
+            document.getElementById('print-gen-date').innerText = new Date().toLocaleString();
+            window.print();
+        }
+
+        // --- SETTINGS SAVING ---
+        window.saveSettings = async () => {
+            settings.sla['Water Supply'] = parseInt(document.getElementById('sla_water').value);
+            settings.sla['Sewerage'] = parseInt(document.getElementById('sla_sewer').value);
+            settings.sla['Billing'] = parseInt(document.getElementById('sla_bill').value);
+            
+            const supInputs = document.querySelectorAll('.supervisor-input');
+            const newSupervisors = {};
+
+            supInputs.forEach(input => {
+                const area = input.dataset.area;
+                const name = input.value.trim();
+                if(area) {
+                    newSupervisors[area] = name;
+                }
+            });
+
+            settings.supervisors = newSupervisors;
+
+            try {
+                await saveSettingsToDB();
+                showToast("System Settings Updated", "success");
+            } catch (error) {
+                console.error(error);
+                showToast("Error saving settings", "error");
+            }
+        };
+
+        async function saveSettingsToDB() {
+             await setDoc(doc(db, "system_config", "main"), settings);
+        }
+
+        function showToast(message, type = "success") {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            let icon = type === 'success' ? 'check_circle' : 'error';
+            let color = type === 'success' ? 'var(--success)' : 'var(--danger)';
+            toast.innerHTML = `<span class="material-icons" style="color:${color}">${icon}</span><span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 3000);
+        }
+    </script>
+</body>
+</html>
