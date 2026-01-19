@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Digital Complaint Center - WASA DG Khan</title>
+    <title>Digital Complaint Center WASA DG Khan</title>
     <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     
@@ -81,11 +81,16 @@
 
         /* Print */
         #print-area { display: none; }
-        @media print { body * { visibility: hidden; } #print-area, #print-area * { visibility: visible; } #print-area { display: block; position: absolute; left: 0; top: 0; width: 100%; padding: 40px; background: white; color: black; } .print-header { text-align: center; border-bottom: 2px solid black; padding-bottom: 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: center; gap: 20px; } .print-header img { height: 80px; } .print-details { margin: 20px 0; } .print-row { display: flex; justify-content: space-between; margin-bottom: 10px; border-bottom:1px dotted #ccc; padding-bottom: 5px; } .print-label { font-weight: bold; } .print-footer { margin-top: 50px; text-align: right; } }
+        @media print { body * { visibility: hidden; } #print-area, #print-area * { visibility: visible; } #print-area { display: block; position: absolute; left: 0; top: 0; width: 100%; padding: 40px; background: white; color: black; } .print-header { text-align: center; border-bottom: 2px solid black; padding-bottom: 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: center; gap: 20px; } .print-header img { height: 80px; } .print-details { margin: 20px 0; } .print-row { display: flex; justify-content: space-between; margin-bottom: 10px; border-bottom: 1px dotted #ccc; padding-bottom: 5px; } .print-label { font-weight: bold; } .print-footer { margin-top: 50px; text-align: right; } }
         
         .area-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
         .area-tag { background: var(--light); border: 1px solid var(--border); padding: 5px 10px; border-radius: 20px; display: flex; align-items: center; gap: 8px; font-size: 0.9rem; }
         .area-tag button { background: none; border: none; color: var(--danger); cursor: pointer; display: flex; align-items: center; padding: 2px; }
+
+        .security-box {
+            border-left: 5px solid var(--danger);
+            background: #fff5f5;
+        }
     </style>
 </head>
 <body>
@@ -152,6 +157,31 @@
         <section id="view-settings" class="section">
             <div class="card">
                 <div class="card-header"><h2>System Configuration (Admin)</h2></div>
+                
+                <!-- NEW: ADMIN PASSWORD SECTION (Saved to Firebase) -->
+                <div class="card security-box" style="margin-bottom: 2rem; padding: 1rem;">
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <h3>Admin Security</h3>
+                        <div style="font-size: 0.85rem; color: var(--gray);">
+                            Password is saved to <b>Cloud (Firebase)</b>
+                        </div>
+                    </div>
+                    <div class="form-grid" style="margin-top: 1rem;">
+                        <div class="form-group">
+                            <label>Current Password</label>
+                            <input type="password" id="admin_pass" placeholder="Enter current password">
+                        </div>
+                        <div class="form-group">
+                            <label>New Password (Leave empty to keep current)</label>
+                            <input type="password" id="new_pass" placeholder="Enter new password">
+                        </div>
+                    </div>
+                    <div style="margin-top: 1rem; text-align: right;">
+                        <button class="btn btn-secondary btn-sm" onclick="changeAdminPassword()">Change Password</button>
+                    </div>
+                </div>
+
+                <!-- CONFIG SECTIONS -->
                 <div class="form-grid">
                     <div class="card" style="box-shadow: none; border: 1px solid var(--border);">
                         <h3>Manage Areas</h3>
@@ -206,7 +236,7 @@
         import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore.js";
 
         const firebaseConfig = {
-           apiKey: "AIzaSyAo2kE0BYalheFSH67NxxZocRzZh695Blo",
+          apiKey: "AIzaSyAo2kE0BYalheFSH67NxxZocRzZh695Blo",
 
   authDomain: "wasa-crm.firebaseapp.com",
 
@@ -223,31 +253,53 @@
         };
 
         if(firebaseConfig.apiKey.includes("PUT_YOUR")) {
-            alert("ERROR: You must replace 'PUT_YOUR_API_KEY_HERE' with your real Firebase keys in the code!");
+            alert("ERROR: You must replace 'PUT_YOUR_API_KEY_HERE' with your real Firebase keys in code!");
         }
 
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         
-        let complaints = [];
-        let currentResolvingId = null;
-        let settings = {
+        // Default Data (Used if Firebase is empty or reset)
+        const DEFAULTS_DATA = {
             areas: ["City Circle", "Civil Lines", "Bloki Road"],
             sla: {'Water Supply': 24, 'Sewerage': 12, 'Billing': 48, 'Theft': 6, 'Other': 24},
-            supervisors: {'City Circle': 'Engr. A. Khan', 'Civil Lines': 'Engr. B. Ali', 'Bloki Road': 'Engr. C. Hassan'}
+            supervisors: {'City Circle': 'Engr. A. Khan', 'Civil Lines': 'Engr. B. Ali', 'Bloki Road': 'Engr. C. Hassan'},
+            admin_password: 'admin123' // Default Password
         };
 
-        window.addEventListener('load', () => {
-            getDoc(doc(db, "system_config", "main")).then((docSnap) => {
-                if (docSnap.exists()) {
-                    settings = docSnap.data();
-                } else {
-                    setDoc(doc(db, "system_config", "main"), settings);
-                }
-                loadSettingsForm();
-                populateFormDropdown();
-            });
+        let complaints = [];
+        let currentResolvingId = null;
+        // Start with empty settings, will populate from DB
+        let settings = { ...DEFAULTS_DATA };
 
+        window.addEventListener('load', async () => {
+            // 1. Get Data from Firebase
+            const docSnap = await getDoc(doc(db, "system_config", "main"));
+
+            if (docSnap.exists()) {
+                const data = docSnap.data();
+                
+                // 2. Check if data is valid (has areas)
+                if (data.areas && Array.isArray(data.areas) && data.areas.length > 0) {
+                    settings = data;
+                } else {
+                    // Data is empty or invalid. Restore defaults immediately.
+                    console.log("Data invalid or empty. Restoring defaults.");
+                    await setDoc(doc(db, "system_config", "main"), DEFAULTS_DATA);
+                    settings = { ...DEFAULTS_DATA };
+                }
+            } else {
+                // 3. Document doesn't exist. Create it with defaults.
+                console.log("No config found. Creating defaults.");
+                await setDoc(doc(db, "system_config", "main"), DEFAULTS_DATA);
+                settings = { ...DEFAULTS_DATA };
+            }
+
+            // 4. Initialize UI
+            loadSettingsForm();
+            populateFormDropdown();
+
+            // 5. Listeners
             onSnapshot(collection(db, "complaints"), (snapshot) => {
                 complaints = snapshot.docs.map(doc => ({id: doc.id, ...doc.data()}));
                 complaints.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
@@ -262,12 +314,17 @@
             document.getElementById(`view-${viewName}`).classList.add('active');
             
             if(viewName === 'dashboard') renderDashboard();
-            if(viewName === 'settings') loadSettingsForm();
+            if(viewName === 'settings') {
+                document.getElementById('admin_pass').value = ''; 
+                loadSettingsForm();
+            }
             if(viewName === 'submit') populateFormDropdown(); 
         };
 
         // --- AREA MANAGEMENT ---
         window.addNewArea = () => {
+            if(!verifyAdminPassword()) return;
+
             const input = document.getElementById('new-area-input');
             const name = input.value.trim();
             if (!name) { showToast("Please enter an area name.", "error"); return; }
@@ -281,6 +338,8 @@
         };
 
         window.deleteArea = (index) => {
+            if(!verifyAdminPassword()) return;
+
             const areaName = settings.areas[index];
             if(confirm(`Delete "${areaName}"?`)) {
                 settings.areas.splice(index, 1);
@@ -365,7 +424,7 @@
             }
         };
 
-        // --- FORM HANDLING (NO DUPLICATE CHECK) ---
+        // --- FORM HANDLING ---
         window.formatCNIC = (input) => {
             let value = input.value.replace(/\D/g, '');
             if (value.length > 5) value = value.slice(0,5) + '-' + value.slice(5);
@@ -376,13 +435,11 @@
         window.handleSubmit = async (e) => {
             e.preventDefault(); 
             
-            // 1. Get Values
             const cnic = document.getElementById('u_cnic').value;
             const area = document.getElementById('u_area').value;
             const cat = document.getElementById('u_category').value;
             const supervisor = document.getElementById('u_supervisor').value;
             
-            // 2. Basic Validations
             if (!area) {
                 showToast("Please select an Area.", "error");
                 return;
@@ -396,7 +453,6 @@
                 return;
             }
 
-            // 3. Generate ID and Data
             const numericId = Date.now().toString().slice(-8); 
             const slaHours = (settings.sla && settings.sla[cat]) ? settings.sla[cat] : 24;
             const deadline = new Date(Date.now() + slaHours * 60 * 60 * 1000).toISOString();
@@ -417,7 +473,6 @@
                 resolutionRemarks: ''
             };
 
-            // 4. Submit (Proceeds immediately without duplicate check)
             try {
                 await setDoc(doc(db, "complaints", numericId), newComplaint);
                 document.getElementById('complaintForm').reset();
@@ -426,6 +481,16 @@
             } catch (error) {
                 console.error("Error submitting complaint: ", error);
                 showToast("Error submitting complaint. Check Console.", "error");
+            }
+        };
+
+        // --- START PROGRESS LOGIC ---
+        window.startProgress = async (id) => {
+            try {
+                await updateDoc(doc(db, "complaints", id), { status: 'In Progress' });
+                showToast("Marked as In Progress", "success");
+            } catch (error) {
+                showToast("Error updating status", "error");
             }
         };
 
@@ -456,6 +521,50 @@
                 showToast(`Complaint Resolved`, "success");
             } catch (error) {
                 showToast("Error updating status", "error");
+            }
+        };
+
+        // --- ADMIN PASSWORD LOGIC (SAVED TO FIREBASE) ---
+        function verifyAdminPassword() {
+            const enteredPass = document.getElementById('admin_pass').value;
+            const storedPass = settings.admin_password || DEFAULTS_DATA.admin_password;
+
+            if (enteredPass !== storedPass) {
+                showToast("Wrong Admin Password!", "error");
+                return false;
+            }
+            return true;
+        }
+
+        window.changeAdminPassword = async () => {
+            if(!verifyAdminPassword()) return;
+
+            const newPass = document.getElementById('new_pass').value;
+            // If left empty, just return success (no change)
+            if(!newPass) {
+                 showToast("Password kept unchanged.", "success");
+                 document.getElementById('admin_pass').value = '';
+                 document.getElementById('new_pass').value = '';
+                 return;
+            }
+
+            if (newPass.length < 4) {
+                showToast("Password must be at least 4 characters.", "error");
+                return;
+            }
+
+            try {
+                // Update only the password field in Firebase
+                await updateDoc(doc(db, "system_config", "main"), {
+                    admin_password: newPass
+                });
+                settings.admin_password = newPass; // Update local state
+                showToast("Admin Password Updated (Saved to Cloud)", "success");
+                document.getElementById('admin_pass').value = '';
+                document.getElementById('new_pass').value = '';
+            } catch (error) {
+                console.error(error);
+                showToast("Error updating password", "error");
             }
         };
 
@@ -500,11 +609,15 @@
                 tr.dataset.id = c.id;
 
                 let badgeClass = 'badge-pending';
-                if (c.status === 'In Progress') badgeClass = 'badge-progress';
+                if (c.status === 'In Progress') badgeClass = 'badge-progress'; 
                 if (c.status === 'Resolved') badgeClass = 'badge-resolved';
                 if (c.status === 'Overdue') badgeClass = 'badge-overdue';
 
                 const maskedCNIC = c.cnic.substring(0,5) + "-*****-" + c.cnic.substring(12);
+
+                const startBtn = c.status === 'Pending' 
+                    ? `<button class="btn btn-sm btn-warning btn-start" style="background:var(--warning); color:white;" title="Start Work"><span class="material-icons" style="font-size:16px;">play_arrow</span></button>`
+                    : '';
 
                 tr.innerHTML = `
                     <td><strong>${c.id}</strong></td>
@@ -519,6 +632,7 @@
                     <td>
                         <button class="btn btn-sm btn-primary btn-print"><span class="material-icons" style="font-size:16px;">print</span></button>
                         ${c.status !== 'Resolved' ? `
+                            ${startBtn}
                             <button class="btn btn-sm btn-success btn-resolve" style="background:var(--success); color:white;"><span class="material-icons" style="font-size:16px;">check</span></button>
                         ` : ''}
                     </td>
@@ -529,6 +643,7 @@
 
         document.getElementById('complaintTable').addEventListener('click', function(e) {
             const btnPrint = e.target.closest('.btn-print');
+            const btnStart = e.target.closest('.btn-start');
             const btnResolve = e.target.closest('.btn-resolve');
             const row = e.target.closest('tr');
             if (!row) return;
@@ -537,6 +652,10 @@
             if (btnPrint) {
                 e.preventDefault();
                 printComplaint(id);
+            }
+            if (btnStart) {
+                e.preventDefault();
+                startProgress(id);
             }
             if (btnResolve) {
                 e.preventDefault();
@@ -574,6 +693,10 @@
 
         // --- SETTINGS SAVING ---
         window.saveSettings = async () => {
+            // 1. Verify Password First
+            if(!verifyAdminPassword()) return;
+
+            // 2. Update Data
             settings.sla['Water Supply'] = parseInt(document.getElementById('sla_water').value);
             settings.sla['Sewerage'] = parseInt(document.getElementById('sla_sewer').value);
             settings.sla['Billing'] = parseInt(document.getElementById('sla_bill').value);
@@ -591,6 +714,7 @@
 
             settings.supervisors = newSupervisors;
 
+            // 3. Save to Firebase
             try {
                 await saveSettingsToDB();
                 showToast("System Settings Updated", "success");
